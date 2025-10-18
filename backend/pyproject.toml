@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "startt-backend"
+version = "0.1.0"
+description = "Startt Investor Network Backend - FastAPI + Pydantic AI"
+authors = ["Startt Team"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.110.0"
+pydantic-ai = "^0.0.14"
+pydantic-ai-slim = {extras = ["openai"], version = "^0.0.14"}
+neo4j = "^5.17.0"
+python-dotenv = "^1.0.1"
+uvicorn = {extras = ["standard"], version = "^0.27.0"}
+python-multipart = "^0.0.9"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0.0"
+pytest-asyncio = "^0.23.0"
+black = "^24.0.0"
+ruff = "^0.2.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

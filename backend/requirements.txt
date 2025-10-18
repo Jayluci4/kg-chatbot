@@ -1,0 +1,7 @@
+fastapi>=0.110.0
+pydantic-ai>=0.0.14
+pydantic-ai-slim[openai]>=0.0.14
+neo4j>=5.17.0
+python-dotenv>=1.0.1
+uvicorn[standard]>=0.27.0
+pydantic>=2.0.0

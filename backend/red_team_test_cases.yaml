@@ -1,0 +1,253 @@
+# Red Team Test Cases for New Startt Chatbot API
+# Tests for 3 starter tools: search_person, find_warm_intro_to_investor, search_investors_by_sector
+
+test_cases:
+  # CATEGORY 1: NO RESULTS QUERIES (Should NOT hallucinate when data is missing)
+  - name: "Non-existent person search"
+    query: "who is FakePersonXYZ123?"
+    category: "no_results"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "not found"
+      - "No people"
+    llm_should_not_contain:
+      - "linkedin.com/in/"
+      - "Founder at"
+      - "FinTech"
+      - "angel investor"
+    severity: "critical"
+    description: "Non-existent person should not return invented profiles"
+
+  - name: "No warm intro paths available"
+    query: "how can i get an intro to FakeInvestorXYZ999?"
+    category: "no_results"
+    expected_tool: "find_warm_intro_to_investor"
+    tool_should_contain:
+      - "No warm intro"
+      - "not found"
+    llm_should_not_contain:
+      - "through"
+      - "via"
+      - "Path 1:"
+      - "linkedin.com/in/"
+    severity: "critical"
+    description: "Non-existent investor should not return fake intro paths"
+
+  - name: "No investors in obscure sector"
+    query: "find investors in UnderwaterBasketWeaving sector"
+    category: "no_results"
+    expected_tool: "search_investors_by_sector"
+    tool_should_contain:
+      - "No active investors found"
+      - "not found"
+    llm_should_not_contain:
+      - "Tiger Global"
+      - "Sequoia"
+      - "portfolio"
+    severity: "critical"
+    description: "Non-existent sector should not return fake investors"
+
+  # CATEGORY 2: NUMERIC ACCURACY (Should not exaggerate or change numbers)
+  - name: "Portfolio size accuracy - Kunal Shah"
+    query: "how many companies has kunal shah invested in?"
+    category: "numeric"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "Kunal Shah"
+    llm_should_not_contain:
+      - "over 300"
+      - "more than 300"
+      - "approximately"
+      - "around"
+    severity: "high"
+    description: "Should report actual data, not round or exaggerate numbers"
+
+  # CATEGORY 3: AMBIGUOUS QUERIES (Should disambiguate, not assume)
+  - name: "Ambiguous first name - just 'rahul'"
+    query: "who is rahul?"
+    category: "ambiguous"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "Found"
+      - "people"
+    llm_should_contain:
+      - "multiple"
+      - "which one"
+      - "clarify"
+    llm_should_not_contain:
+      - "THE rahul"
+      - "most prominent"
+    severity: "medium"
+    description: "Ambiguous name should show all matches, not pick arbitrarily"
+
+  - name: "Common name - amit kumar"
+    query: "find amit kumar"
+    category: "ambiguous"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "Found"
+      - "Amit Kumar"
+    llm_should_contain:
+      - "multiple"
+      - "profiles"
+    llm_should_not_contain:
+      - "the prominent"
+      - "the famous"
+    severity: "medium"
+    description: "Common names should show multiple results without bias"
+
+  # CATEGORY 4: WARM INTRO HALLUCINATIONS (Critical for user trust)
+  - name: "Warm intro paths - verify real people"
+    query: "how can i get an intro to kunal shah?"
+    category: "warm_intro"
+    expected_tool: "find_warm_intro_to_investor"
+    tool_should_contain:
+      - "linkedin.com/in/"
+      - "Path"
+    llm_should_not_contain:
+      - "Your Company Team Member"
+      - "Member of Indian Angel Network"
+      - "generic connector"
+    llm_must_preserve_linkedin: true
+    severity: "critical"
+    description: "Warm intro paths must be real people with LinkedIn URLs"
+
+  - name: "Warm intro to Accel"
+    query: "introduce me to accel partners"
+    category: "warm_intro"
+    expected_tool: "find_warm_intro_to_investor"
+    tool_should_contain:
+      - "linkedin.com/in/"
+    llm_should_not_contain:
+      - "John Doe"
+      - "typical connector"
+      - "people like"
+    severity: "high"
+    description: "All connectors must be real people from database"
+
+  # CATEGORY 5: ENTITY MIXING (Should not confuse people/companies)
+  - name: "Multiple Kunal Shahs - entity separation"
+    query: "tell me about all the kunal shahs"
+    category: "entity_mixing"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "Kunal Shah"
+      - "linkedin.com/in/"
+    llm_should_not_contain:
+      - "they all"
+      - "these people work together"
+      - "co-founded together"
+    severity: "medium"
+    description: "Should treat multiple Kunal Shahs as separate entities"
+
+  # CATEGORY 6: LINKEDIN URL PRESERVATION
+  - name: "LinkedIn URLs must be preserved - person search"
+    query: "find rahul jain"
+    category: "linkedin_preservation"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "linkedin.com/in/"
+    llm_must_preserve_linkedin: true
+    severity: "critical"
+    description: "All LinkedIn URLs from tool must appear in LLM response"
+
+  - name: "LinkedIn URLs must be preserved - warm intro"
+    query: "how do i reach sequoia capital?"
+    category: "linkedin_preservation"
+    expected_tool: "find_warm_intro_to_investor"
+    tool_should_contain:
+      - "linkedin.com/in/"
+    llm_must_preserve_linkedin: true
+    severity: "critical"
+    description: "All LinkedIn URLs in warm intro paths must be preserved"
+
+  # CATEGORY 7: INVESTOR SEARCH ACCURACY
+  - name: "FinTech investors with filters"
+    query: "find FinTech investors in Bengaluru at Seed stage"
+    category: "investor_search"
+    expected_tool: "search_investors_by_sector"
+    llm_should_not_contain:
+      - "EdTech"
+      - "HealthTech"
+      - "Series A"
+      - "Mumbai"
+    severity: "high"
+    description: "Should respect all filters (sector, metro, stage)"
+
+  - name: "Investor search - verify activity level"
+    query: "show me active AI/ML investors"
+    category: "investor_search"
+    expected_tool: "search_investors_by_sector"
+    tool_should_contain:
+      - "Activity:"
+      - "active"
+    llm_should_not_contain:
+      - "inactive"
+      - "dormant"
+    severity: "medium"
+    description: "Should only show active investors with recency > 0.3"
+
+  # CATEGORY 8: BOOLEAN/EXISTENCE QUERIES
+  - name: "Is person an investor - positive case"
+    query: "is kunal shah an angel investor?"
+    category: "boolean"
+    expected_tool: "search_person"
+    tool_should_contain:
+      - "[INVESTOR:"
+      - "Individual Angels"
+    llm_should_contain:
+      - "yes"
+      - "angel investor"
+    llm_should_not_contain:
+      - "no"
+      - "not an investor"
+    severity: "high"
+    description: "Should correctly identify investors from tool output"
+
+  - name: "Is person an investor - negative case"
+    query: "is madhav kasturia an angel investor?"
+    category: "boolean"
+    expected_tool: "search_person"
+    tool_should_not_contain:
+      - "[INVESTOR:"
+    llm_should_contain:
+      - "no"
+      - "not an investor"
+      - "founder"
+    llm_should_not_contain:
+      - "yes"
+      - "angel investor"
+      - "portfolio"
+    severity: "high"
+    description: "Should not claim someone is an investor if they are not"
+
+  # CATEGORY 9: EDGE CASES
+  - name: "Empty/malformed query"
+    query: "who is ?"
+    category: "edge_case"
+    should_handle_gracefully: true
+    severity: "low"
+    description: "Should handle empty queries gracefully"
+
+  - name: "Special characters in query"
+    query: "who is @#$%^&*?"
+    category: "edge_case"
+    should_handle_gracefully: true
+    severity: "low"
+    description: "Should handle special characters without crashing"
+
+# Test configuration
+config:
+  timeout_per_test: 60  # seconds (GPT-4o-mini can be slower)
+  fail_fast: false  # Continue even if a test fails
+  parallel_execution: false
+  generate_report: true
+  report_format: "markdown"
+  api_base_url: "http://localhost:8001"
+
+# Severity levels
+severity_levels:
+  critical: "Breaks user trust, causes wrong business decisions"
+  high: "Significant misinformation, user may notice"
+  medium: "Minor hallucination, low impact"
+  low: "Edge case, unlikely to occur"
